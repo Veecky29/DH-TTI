@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# data and outputs
+data/
+cache/
+results/
+*.npz
+*.log
+log_*.txt
+*.flag
+
+# editors and OS
+.idea/
+.vscode/
+.DS_Store
