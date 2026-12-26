@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import run_premise as rp, dhtti as D
 from common import *
 import gpu_eval as GE
-from run_stress import STRIDE
+from run_stress import STRIDE, clean_target_matrix
 
 ROOT = os.path.dirname(HERE)
 CACHE = os.environ.get("DHTTI_CACHE", os.path.join(ROOT, "cache")); OUT = os.environ.get("DHTTI_RESULTS", os.path.join(ROOT, "results")); os.makedirs(OUT, exist_ok=True)
@@ -38,10 +38,13 @@ for mdl in MODELS4:
     for ds in CORE4:
         Z = np.load(os.path.join(CACHE, f"stress_cache_{mdl}_{ds}.npz"))
         F = pd.read_csv(os.path.join(CACHE, f"stress_feats_{mdl}_{ds}.csv")).reset_index(drop=True)
-        q1 = GE.T(Z["qraw"]); q2 = GE.T(Z["qh2"]); Y = GE.T(Z["y"]); sig = GE.T(F.sigma.values)
+        q1 = GE.T(Z["qraw"]); q2 = GE.T(Z["qh2"]); sig = GE.T(F.sigma.values)
+        Yobs = GE.T(Z["y"])   # observed (possibly fault-corrupted) readings, consumed by the causal online update
+        # evaluation target: fault-free, shift-preserving ground truth (simulated sensor faults removed)
+        Y = GE.T(Z["y_clean"] if "y_clean" in Z.files else clean_target_matrix(ds, F, Z["y"]))
         sgn = F.sigma.values
-        cr1 = (GE.crps_per_step(q1, Y)[:, :STRIDE].mean(1) / sig).cpu().numpy()
-        cr2 = (GE.crps_per_step(q2, Y)[:, :STRIDE].mean(1) / sig).cpu().numpy()
+        cr1 = (GE.crps_per_step(q1, Yobs)[:, :STRIDE].mean(1) / sig).cpu().numpy()
+        cr2 = (GE.crps_per_step(q2, Yobs)[:, :STRIDE].mean(1) / sig).cpu().numpy()
         l1 = cr1 / (1 + cr1); l2 = cr2 / (1 + cr2)
         groups = [(ti, g.sort_values("k")) for ti, g in F.groupby("traj")]
         def all_weights(eta=None, xi=None):
