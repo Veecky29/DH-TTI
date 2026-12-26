@@ -66,15 +66,14 @@ def nw_lrv(d, L):
     return max(s, 1e-18)
 
 def dm_test(df, met, base, lag_mult=1):
-    a = df[df.method == "DH-TTI"].sort_values(["model", "dataset", "ch", "origin"])
-    b = df[df.method == base].sort_values(["model", "dataset", "ch", "origin"])
-    d_all = b[met].values - a[met].values
+    u = df.groupby(["model", "dataset", "ch", "origin", "method"])[met].mean().unstack()
+    u["d"] = u[base] - u["DH-TTI"]
     num = 0.0; var = 0.0; n = 0
-    tmp = a[["model", "dataset", "ch", "origin"]].copy(); tmp["d"] = d_all
-    for _, g in tmp.groupby(["model", "dataset", "ch"]):
+    for _, g in u.reset_index().groupby(["model", "dataset", "ch"]):
+        g = g.sort_values("origin")
         d = g.d.values; m = len(d)
         if m < 3: continue
-        og = np.diff(np.sort(g.origin.values)); step = np.median(og) if len(og) else 1
+        og = np.diff(g.origin.values); step = np.median(og) if len(og) else 1
         L = int(max(0, np.ceil(96 / max(step, 1)) - 1)) * lag_mult
         L = min(L, m - 2)
         num += d.sum(); var += m * nw_lrv(d, L); n += m
